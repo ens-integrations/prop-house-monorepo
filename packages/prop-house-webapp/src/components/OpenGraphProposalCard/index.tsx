@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import classes from './OpenGraphProposalCard.module.css';
 import trimEthAddress from '../../utils/trimEthAddress';
-import { InfuraProvider } from '@ethersproject/providers';
+import { useEnsName } from 'wagmi';
 import AddressAvatar from '../AddressAvatar';
 import { House, Proposal, Round, usePropHouse } from '@prophouse/sdk-react';
 
@@ -14,7 +14,7 @@ const OpenGraphProposalCard: React.FC = () => {
   const [proposal, setProposal] = useState<Proposal>();
   const [round, setRound] = useState<Round>();
   const [house, setHouse] = useState<House>();
-  const [ens, setEns] = useState<null | string>(null);
+  const { data: ens } = useEnsName({ address: proposal?.proposer as `0x${string}` });
 
   useEffect(() => {
     if (!address || !id) return;
@@ -29,18 +29,6 @@ const OpenGraphProposalCard: React.FC = () => {
 
     fetch();
   }, [address, id, propHouse.query]);
-
-  useEffect(() => {
-    if (!proposal || !process.env.REACT_APP_INFURA_PROJECT_ID) return;
-
-    const lookUpEns = async () => {
-      const provider = new InfuraProvider(1, process.env.REACT_APP_INFURA_PROJECT_ID);
-      const ens = await provider.lookupAddress(proposal.proposer);
-      setEns(ens);
-    };
-
-    lookUpEns();
-  }, [proposal]);
 
   return (
     <>
