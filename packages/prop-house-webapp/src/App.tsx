@@ -14,7 +14,6 @@ import OpenGraphRoundCard from './components/OpenGraphRoundCard';
 import OpenGraphProposalCard from './components/OpenGraphProposalCard';
 import Proposal from './pages/Proposal';
 import { createConfig, configureChains, WagmiConfig } from 'wagmi';
-import { mainnet } from 'wagmi/chains';
 import { publicProvider } from 'wagmi/providers/public';
 import {
   connectorsForWallets,
@@ -35,8 +34,9 @@ import Home from './pages/Home';
 import HouseManager from './pages/HouseManager';
 import { useAppSelector } from './hooks';
 import mixpanel from 'mixpanel-browser';
+import { mainnetWithEns, withEnsName } from './utils/ens';
 
-const { chains, publicClient } = configureChains([mainnet], [publicProvider()]);
+const { chains, publicClient } = configureChains([mainnetWithEns], [publicProvider()]);
 
 const { wallets } = getDefaultWallets({
   appName: 'Prop House',
@@ -49,7 +49,7 @@ const connectors = connectorsForWallets([...wallets]);
 const config = createConfig({
   autoConnect: true,
   connectors,
-  publicClient,
+  publicClient: args => withEnsName(publicClient(args)),
 });
 
 function App() {
@@ -95,7 +95,7 @@ function App() {
               theme={lightTheme({
                 accentColor: 'var(--brand-purple)',
               })}
-              initialChain={mainnet}
+              initialChain={mainnetWithEns}
             >
               <Suspense fallback={<LoadingIndicator />}>
                 <div

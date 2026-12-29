@@ -1,6 +1,7 @@
 import { ethers } from 'ethers';
 import { StrategyFactory, _Strategy } from '../types/_Strategy';
 import { BaseArgs } from '../actions/execStrategy';
+import { lookupEnsName } from '../utils/lookupEnsName';
 
 export interface validEnsAndMinBalStratArgs extends BaseArgs {
   minEthBal: number;
@@ -15,7 +16,7 @@ export const validEnsAndMinBal: StrategyFactory<validEnsAndMinBalStratArgs> = (
   return async () => {
     const { account, provider, minEthBal } = params;
 
-    const ens = await provider.lookupAddress(account);
+    const ens = await lookupEnsName(account, provider);
     if (!ens) return 0;
 
     const balance = await provider.getBalance(account);
