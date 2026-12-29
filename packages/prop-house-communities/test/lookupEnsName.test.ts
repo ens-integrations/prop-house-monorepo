@@ -14,16 +14,10 @@ class MockProvider extends providers.StaticJsonRpcProvider {
   }
 }
 
-const errors = new utils.Interface([
-  'error ResolverNotFound(bytes name)',
-  'error ReverseAddressMismatch(string primary, bytes primaryAddress)',
-  'error HttpError(uint16 status, string message)',
-]);
-
-const encodeError = (name: string, args: any[]) =>
+const encodeError = (signature: string, args: any[]) =>
   utils.hexConcat([
-    errors.getSighash(errors.getError(name)),
-    utils.defaultAbiCoder.encode(errors.getError(name).inputs, args),
+    utils.id(signature).slice(0, 10),
+    utils.defaultAbiCoder.encode(utils.Fragment.from(`function ${signature}`).inputs, args),
   ]);
 
 describe('lookupEnsName', () => {
@@ -45,10 +39,19 @@ describe('lookupEnsName', () => {
 
   it('returns null if there is no valid primary name', async () => {
     expect(await lookup(() => encodeName(''))).to.equal(null);
-    expect(await lookup(() => encodeError('ResolverNotFound', ['0x00']))).to.equal(null);
+    expect(await lookup(() => encodeError('ResolverNotFound(bytes)', ['0x00']))).to.equal(null);
     expect(
-      await lookup(() => encodeError('ReverseAddressMismatch', ['vitalik.eth', '0x00'])),
+      await lookup(() =>
+        encodeError('ReverseAddressMismatch(string,bytes)', ['vitalik.eth', '0x00']),
+      ),
     ).to.equal(null);
+    expect(await lookup(() => encodeError('DNSEncodingFailed(string)', ['a..b']))).to.equal(null);
+  });
+
+  it('returns null if the resolver of the primary name reverts', async () => {
+    const cause = encodeError('ResolverNotFound(bytes)', ['0x00']);
+    expect(await lookup(() => encodeError('ResolverError(bytes)', [cause]))).to.equal(null);
+    expect(await lookup(() => encodeError('ResolverError(bytes)', ['0x']))).to.equal(null);
   });
 
   it('throws if the request fails', async () => {
@@ -59,8 +62,23 @@ describe('lookupEnsName', () => {
   });
 
   it('throws if the offchain gateway fails', async () => {
-    const e = await lookupError(() => encodeError('HttpError', [503, 'unavailable']));
+    const e = await lookupError(() =>
+      encodeError('HttpError(uint16,string)', [503, 'unavailable']),
+    );
     expect(e.errorName).to.equal('HttpError');
+  });
+
+  it('throws if the resolver reports a failed offchain gateway', async () => {
+    const causes = [
+      encodeError('HttpError(uint16,string)', [503, 'unavailable']),
+      encodeError('Error(string)', ['timeout']),
+      encodeError('UnsafeBatchGatewayResponse(bytes)', ['0x00']),
+    ];
+    for (const cause of causes) {
+      const e = await lookupError(() => encodeError('ResolverError(bytes)', [cause]));
+      expect(e.errorName).to.equal('ResolverError');
+      expect(e.errorArgs.errorData).to.equal(cause);
+    }
   });
 
   it('throws if the chain has no ENS', async () => {
